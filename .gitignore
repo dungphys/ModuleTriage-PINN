@@ -37,12 +37,6 @@ artifacts/
 *.pkl
 *.joblib
 
-# Generated reports and plots
-*.png
-*.jpg
-*.npz
-*.npy
-
 # Logs and runtime files
 *.log
 logs/
