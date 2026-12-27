@@ -9,6 +9,7 @@ __pycache__/
 
 # Virtual environments
 .venv/
+.venv-old/
 venv/
 env/
 
@@ -27,6 +28,7 @@ demo.csv
 data/
 *.csv
 !tests/fixtures/*.csv
+scripts/data/
 
 # Trained models and artifacts
 artifacts/
