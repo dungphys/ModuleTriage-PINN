@@ -144,6 +144,43 @@ DEFAULT_COOLING_ZONES: tuple[CoolingZone, ...] = (
 )
 
 
+# Sensor positions
+@dataclass(frozen=True)
+class Sensor:
+    sensor_id: int
+    x: float
+    y: float
+
+    def __post_init__(self) -> None:
+        if self.sensor_id < 1:
+            raise ValueError("sensor_id must be >= 1")
+        if not math.isfinite(self.x) or not math.isfinite(self.y):
+            raise ValueError(f"Sensor {self.sensor_id}: coordinates must be finite")
+
+    @property
+    def position(self) -> Point:
+        return (self.x, self.y)
+
+    @property
+    def label(self) -> str:
+        return f"S{self.sensor_id}"
+
+    def distance_to(self, x: float, y: float) -> float:
+        return math.hypot(self.x - x, self.y - y)
+
+
+DEFAULT_SENSORS: tuple[Sensor, ...] = (
+    Sensor(1, 15.0, 20.0),
+    Sensor(2, 45.0, 8.0),
+    Sensor(3, 60.0, 29.0),
+    Sensor(4, 105.0, 20.0),
+    Sensor(5, 15.0, 58.0),
+    Sensor(6, 60.0, 53.0),
+    Sensor(7, 82.0, 72.0),
+    Sensor(8, 106.0, 57.0),
+)
+
+
 # Module
 @dataclass(frozen=True)
 class ModuleGeometry:
@@ -151,16 +188,20 @@ class ModuleGeometry:
     length_y: float = Ly
     cells: tuple[CellRegion,...] = DEFAULT_CELLS
     cooling_zones: tuple[CoolingZone,...] = DEFAULT_COOLING_ZONES
+    sensors: tuple[Sensor,...] = DEFAULT_SENSORS
     
     def __post_init__(self)-> None:
         if (self.length_x <=0) or (self.length_y <= 0): 
             raise ValueError("Module dimensions should be positive")
         cell_ids = [cell.cell_id for cell in self.cells]
         zone_ids = [zone.zone_id for zone in self.cooling_zones]
+        sensor_ids = [sensor.sensor_id for sensor in self.sensors]
         if len(cell_ids) != len(set(cell_ids)):
             raise ValueError("Cell IDs must be unique")
         if len(zone_ids) != len(set(zone_ids)):
             raise ValueError("Zone IDs must be unique")
+        if len(sensor_ids) != len(set(sensor_ids)):
+            raise ValueError("Sensor IDs must be unique")
         for cell in self.cells:
             if (
                 (cell.x_min<0)
@@ -183,6 +224,16 @@ class ModuleGeometry:
                 or (zone.end[1]>self.length_y)
             ):
                 raise ValueError(f"Zone {zone.zone_id} lies outside the module domain")
+        for sensor in self.sensors:
+            if (
+                (sensor.x < 0)
+                or (sensor.y < 0)
+                or (sensor.x > self.length_x)
+                or (sensor.y > self.length_y)
+            ):
+                raise ValueError(
+                    f"Sensor {sensor.sensor_id} lies outside the module domain"
+                )
             
         
     @property
@@ -216,5 +267,15 @@ class ModuleGeometry:
             if zone.zone_id == zone_id:
                 return zone
         raise KeyError(f"Unknown zone_id: {zone_id}")
+
+    def sensor(self, sensor_id: int) -> Sensor:
+        for sensor in self.sensors:
+            if sensor.sensor_id == sensor_id:
+                return sensor
+        raise KeyError(f"Unknown sensor_id: {sensor_id}")
+
+    @property
+    def sensor_positions(self) -> tuple[Point, ...]:
+        return tuple(sensor.position for sensor in self.sensors)
     
 DEFAULT_GEOMETRY = ModuleGeometry()
