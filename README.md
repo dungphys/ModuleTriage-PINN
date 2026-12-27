@@ -1,4 +1,4 @@
-# PackTriage : battery-module thermal fault triage API
+# ModuleTriage : battery-module thermal fault triage API
 
 **Goal:** Build a small FastAPI service that takes a battery module configuration plus a sparse temperature snapshot and returns a reconstructed 2D temperature field, hotspot location, and ranked cell or cooling-zone faults. The reconstruction is done using physics-informed neural network (PINN).
 
