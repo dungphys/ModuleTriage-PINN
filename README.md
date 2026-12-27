@@ -24,12 +24,12 @@ Following parameters are known:
 - baseline cooling coefficient of zone $j$: $h_j$
 - coolant temperature $T_{cool}$
 - reference current $I_{ref}$, and operating current $I$
-- 8 sensor positions $x_s$
+- 8 sensor positions $(x_s, y_s)$
 
 Unknowns are:
 - temperature field $T(x,y)$
 - heat-generation multiplier for each cell $m_i > 0$
-- cooling multiplier for each zone $c_j$
+- cooling multiplier for each zone $c_j>0$
 
 Criteria: 
 - Module is healthy if $m_i=1$ and $c_j=1$ for all cells and zones
@@ -40,26 +40,26 @@ Criteria:
 
 ### Governing equation
 
-Steady-state heat conduction inside the module obeys the following equation
+Steady-state heat conduction inside the module obeys the following Poisson equation:
 
 $$
 -k \nabla^2 T = q(x,y),
 $$
 
-with the heat source:
+with the heat source (consider only Joule heating here):
 
 $$
 q(x,y) = \sum_{i=1}^{4} q_{0,i} m_i\left(\frac{I}{I_{ref}}\right)^2 {\bf 1}_{\Omega_i}(x, y)
 $$
 
 Boundary conditions are different between the cooling zones and the remaining part. In particular,
-- On cooling zones:
+- On cooling zones (Robin):
 
 $$
 k\frac{\partial T}{\partial n} = -c_j h_j (T - T_{cool})
 $$
 
-- On the remaining boundary:
+- On the remaining insulating boundary (Dirichlet):
 
 $$
 \frac{\partial T}{\partial n} = 0
