@@ -54,19 +54,22 @@ $$
 
 Boundary conditions are different between the cooling zones and the remaining part. In particular,
 - On cooling zones:
+
 $$
-- k\frac{\partial T}{\partial n} = c_j h_j (T - T_{cool})
+k\frac{\partial T}{\partial n} = -c_j h_j (T - T_{cool})
 $$
 
 - On the remaining boundary:
+
 $$
 \frac{\partial T}{\partial n} = 0
 $$
 
-Here n is the outward normal direction. 
+Here $n$ is the outward normal direction. 
 
 ### Sensor measurement model
 For sensor s at position $(x_s, y_s)$:
+
 $$
 M_s = T(x_s, y_s) + \epsilon_s
 $$
