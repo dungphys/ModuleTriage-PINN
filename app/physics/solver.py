@@ -1,5 +1,4 @@
 from dataclasses import dataclass, field
-from functools import cached_property
 from .geometry import ModuleGeometry, DEFAULT_GEOMETRY, BoundarySide
 from .baseline import BaselineParameters, DEFAULT_BASELINE
 from scipy.sparse.linalg import splu # sparse direct solver
@@ -47,7 +46,7 @@ class HeatSourceBuilder:
 class Solver:
     geometry: ModuleGeometry=DEFAULT_GEOMETRY
     baseline: BaselineParameters=DEFAULT_BASELINE
-    spacing_mm: float=0.5
+    spacing_mm: float=0.2
     
     # assumed c_j and m_i, and I
     heat_gen_mult: tuple[float, ...] = (1.0, 1.2, 1.05, 1.0) # 
@@ -85,7 +84,7 @@ class Solver:
             i*self.spacing_mm for i in range(self.ny)
         ])
     
-    @cached_property
+    @property
     def heat_source(self)->HeatSourceBuilder:
         return HeatSourceBuilder(self.geometry, self.lattice_x, self.lattice_y)
     
