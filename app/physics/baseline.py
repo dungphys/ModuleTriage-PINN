@@ -8,13 +8,13 @@ class BaselineParameters:
         20000.0, 
         20000.0, 
         20000.0) # W/m^3 per cell at reference current
-    ref_current: 20.0 # A
+    ref_current: float = 20.0 # A
     cooling_coefficient: tuple[float,float,float,float] = (
         45.0, 35.0, 45.0, 35.0
-    ) # W/(K.m^2)
+    ) # W/(K.m^2) [bot, right, top, left]
     coolant_temperature: float=25.0 # degree C
     
-    def __pos_init__(self) -> None:
+    def __post_init__(self) -> None:
         if self.conductivity <= 0:
             raise ValueError("Conductivity must be positive")
         if self.ref_current <= 0:

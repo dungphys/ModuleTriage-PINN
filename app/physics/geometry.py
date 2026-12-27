@@ -14,12 +14,12 @@ Ly = 80  # mm
 class CellRegion:
     cell_id: int
     x_min: float
-    x_max: float
     y_min: float
+    x_max: float    
     y_max: float
     
     # validate cell values
-    def __pos_init__(self) -> None:
+    def __post_init__(self) -> None:
         if self.cell_id<1:
             raise ValueError("cell_id must be >= 1")
         if self.x_max <= self.x_min:
@@ -91,19 +91,21 @@ class CoolingZone:
     end: Point
     normal: Point
     
-    # validate cell values
-    def __pos_init__(self) -> None:
+    # validate zone values
+    def __post_init__(self) -> None:
         if self.zone_id<1:
             raise ValueError("zone_id must be >= 1")
         dx = self.end[0] - self.start[0]
         dy = self.end[1] - self.start[1]
         if (dx==0) and (dy==0):
             raise ValueError(f"Zone {self.zone_id}: start and end must differ.")
-        if abs(math.hypot(self.normal[0], self.normal[0]) - 1.0) > 1e-9:
+        if ((dx<0) and (dy==0)) or ((dx==0) and (dy<0)):
+            raise ValueError(f"Zone {self.zone_id}: start > end is required")
+        if abs(math.hypot(self.normal[0], self.normal[1]) - 1.0) > 1e-9:
             raise ValueError(f"Zone {self.zone_id}: normal vector should be a unit vector")
         if abs(self.normal[0]*dx + self.normal[1]*dy) > 1e-9:
             raise ValueError(f"Zone {self.zone_id}: normal must be perpendicular to the zone")
-    
+
     @property
     def length(self)->float:
         dx = self.end[0] - self.start[0]
@@ -122,7 +124,7 @@ class CoolingZone:
         if count < 1:
             raise ValueError("count must be >= 1")
 
-        rng = rng or Random(0)
+        rng = rng or Random(42)
         dx = self.end[0] - self.start[0]
         dy = self.end[1] - self.start[1]
 
@@ -150,7 +152,7 @@ class ModuleGeometry:
     cells: tuple[CellRegion,...] = DEFAULT_CELLS
     cooling_zones: tuple[CoolingZone,...] = DEFAULT_COOLING_ZONES
     
-    def __pos_init__(self)-> None:
+    def __post_init__(self)-> None:
         if (self.length_x <=0) or (self.length_y <= 0): 
             raise ValueError("Module dimensions should be positive")
         cell_ids = [cell.cell_id for cell in self.cells]
@@ -174,13 +176,14 @@ class ModuleGeometry:
                         f"Cells {cell.cell_id} and {other.cell_id} overlap"
                     )
         for zone in self.cooling_zones:
-                    if (
-                        (zone.start[0]<0)
-                        or (zone.start[1]<0)
-                        or (zone.end[0]>self.length_x)
-                        or (zone.end[1]>self.length_y)
-                    ):
-                        raise ValueError(f"Zone {zone.zone_id} lies outside the module domain")
+            if (
+                (zone.start[0]<0)
+                or (zone.start[1]<0)
+                or (zone.end[0]>self.length_x)
+                or (zone.end[1]>self.length_y)
+            ):
+                raise ValueError(f"Zone {zone.zone_id} lies outside the module domain")
+            
         
     @property
     def area(self) -> float:
@@ -199,7 +202,7 @@ class ModuleGeometry:
         for cell in self.cells:
             if cell_id == cell.cell_id:
                 return cell
-        return KeyError(f"Unknown cell_id: {cell_id}")
+        raise KeyError(f"Unknown cell_id: {cell_id}")
     
     # given (x,y), which cell contains it
     def cell_at(self, x: float, y: float) -> CellRegion | None:
