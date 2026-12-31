@@ -128,4 +128,7 @@ where:
 
 ## 2. PINN construction
 
+The network model receives the 2D positions ($x$, $y$) in the domain as the input and return the temperature. I use a network of hidden layers combined with nonlinear activation layers (`tanh`) in between (not after the final output layer, otherwise, to strict). Because this is PINN, derivatives of the network output are needed, we use differential nonlinear activation such as `tanh`, `Sigmoid`, `Softplus`, or `GELU`, instead of `ReLU`. 
+
+The inputs are normalized to the dimensions of the domain. In principle, the network can predict temperature directly. But this is costly. First we have a fixed baseline (coolant temperature), so spending network power to predict this is kind of waste. Second, certain activation functions are bounded, use a scaling temperature will be better for numerical scale. 
 
