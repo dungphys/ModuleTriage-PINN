@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import torch
 import torch.nn as nn
+from collections.abc import Callable
 
 from app.physics.baseline import BaselineParameters, DEFAULT_BASELINE
 from app.physics.geometry import (
@@ -22,6 +23,7 @@ class InversePINN(nn.Module):
         init_c: list[float],
         t_cool: float = 25.0,
         t_scale: float = 10.0,
+        activation: Callable[[], nn.Module] = nn.Tanh,
     ) -> None:
         super().__init__()
 
@@ -32,7 +34,7 @@ class InversePINN(nn.Module):
         for i in range(len(layers) - 1):
             net.append(nn.Linear(layers[i], layers[i + 1]))
             if i < len(layers) - 2:
-                net.append(nn.Tanh())
+                net.append(activation())
         self.net = nn.Sequential(*net)
 
         self.log_m = nn.Parameter(torch.tensor(np.log(init_m), dtype=torch.float32))
