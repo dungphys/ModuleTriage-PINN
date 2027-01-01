@@ -5,6 +5,7 @@ import torch
 
 SCENARIO = "healthy"
 EPOCHS = 2000
+SEED = 42
 
 
 def run_scenarios():
@@ -29,7 +30,10 @@ def run_scenarios():
         sensor_readings=selected_record["sensor_readings_C"],
         current_I = selected_record["current_A"],
         baseline=baseline,
+        lambda_pde=100,
+        lambda_bc=100,
         epochs=EPOCHS,
+        seed=SEED,
         log_every=100
     )
     
@@ -38,7 +42,6 @@ def run_scenarios():
         "epochs run": result["epochs"],
         "final total loss": result["losses"]["total_loss"],
         "sensor_rmse_C": result["sensor_rmse_C"] ,
-        "multipliers": result["multipliers"]["cell"],
         "cell_multipliers": result["multipliers"]["cell"],
         "cooling_multipliers": result["multipliers"]["cooling"]
     }
