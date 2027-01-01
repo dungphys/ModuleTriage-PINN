@@ -30,8 +30,8 @@ def run_scenarios():
         sensor_readings=selected_record["sensor_readings_C"],
         current_I = selected_record["current_A"],
         baseline=baseline,
-        lambda_pde=100,
-        lambda_bc=100,
+        lambda_pde=1,
+        lambda_bc=1,
         epochs=EPOCHS,
         seed=SEED,
         log_every=100
