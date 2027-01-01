@@ -5,6 +5,8 @@ from app.inverse.solver_inverse import (
     fit_scenario,
     predict_sensor_temp,
 )
+from app.physics.solver import Solver
+
 
 from app.physics.baseline import DEFAULT_BASELINE
 from app.physics.geometry import DEFAULT_GEOMETRY
@@ -38,5 +40,20 @@ out = fit_scenario(
     sigma_data_C=0.2,
     sigma_prior_log=10.0,  # almost no prior for the noise-free test
 )
+
+
+# test physics
+solver = Solver(
+    baseline=baseline,
+    spacing_mm=1.0,
+    heat_gen_mult=tuple(out["m"]),
+    cooling_mult=tuple(out["c"]),
+    current_I=27.0,
+)
+
+T = solver.pde_solver()
+balance = solver.energy_balance(T)
+
+print(balance["relative_error"])
 
 print(out)
