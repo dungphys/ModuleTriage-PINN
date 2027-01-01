@@ -4,6 +4,17 @@ from app.physics.geometry import DEFAULT_GEOMETRY
 import torch
 from torch import nn
 
+T_SCALE = 10.0
+
+
+def temperature_from_z(
+    z: torch.Tensor,
+    coolant_C: float | torch.Tensor,
+    t_scale: float = T_SCALE,
+) -> torch.Tensor:
+    """Convert the dimensionless surrogate output to temperature in degC."""
+    return coolant_C + t_scale * z
+
 
 class SurrogatePINN(nn.Module):
     def __init__(
