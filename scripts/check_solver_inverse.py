@@ -23,7 +23,7 @@ readings = predict_sensor_temp(
     heat_gen_mult=m_true,
     cooling_mult=c_true,
     sensor_points_mm=points,
-    spacing_mm=1.0,
+    spacing_mm=0.5,
 )
 
 record = {
@@ -36,7 +36,7 @@ record = {
 
 out = fit_scenario(
     record,
-    spacing_mm=1.0,
+    spacing_mm=0.5,
     sigma_data_C=0.2,
     sigma_prior_log=10.0,  # almost no prior for the noise-free test
 )
@@ -45,7 +45,7 @@ out = fit_scenario(
 # test physics
 solver = Solver(
     baseline=baseline,
-    spacing_mm=1.0,
+    spacing_mm=0.5,
     heat_gen_mult=tuple(out["m"]),
     cooling_mult=tuple(out["c"]),
     current_I=27.0,

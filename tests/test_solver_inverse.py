@@ -23,7 +23,7 @@ def test_noise_free_inverse_recovers_multipliers():
         heat_gen_mult=m_true,
         cooling_mult=c_true,
         sensor_points_mm=points,
-        spacing_mm=1.0,
+        spacing_mm=0.5,
     )
 
     record = {
@@ -36,7 +36,7 @@ def test_noise_free_inverse_recovers_multipliers():
 
     out = fit_scenario(
         record,
-        spacing_mm=1.0,
+        spacing_mm=0.5,
         sigma_data_C=0.2,
         sigma_prior_log=10.0,  # nearly no prior for noise-free check
     )
