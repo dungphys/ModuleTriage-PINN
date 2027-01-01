@@ -27,6 +27,14 @@ SCENARIOS = (
         "coolant_C": 25.0,
     },
     {
+        "scenario_id": "cell24_hot",
+        "description": "Cells 2 and 4 generates extra heat",
+        "heat_gen_mult": (1.0, 2.0, 1.0, 1.8),
+        "cooling_mult": (1.0, 1.0, 1.0, 1.0),
+        "current_A": 27.0,
+        "coolant_C": 25.0,
+    },
+    {
         "scenario_id": "cool1_blocked",
         "description": "Cooling zone 1 (bottom) degraded",
         "heat_gen_mult": (1.0, 1.0, 1.0, 1.0),
@@ -35,17 +43,17 @@ SCENARIOS = (
         "coolant_C": 25.0,
     },
     {
-        "scenario_id": "cool3_blocked",
-        "description": "Cooling zone 3 (top) degraded",
+        "scenario_id": "cool23_blocked",
+        "description": "Cooling zones 2 and 3 degraded",
         "heat_gen_mult": (1.0, 1.0, 1.0, 1.0),
-        "cooling_mult": (1.0, 1.0, 0.5, 1.0),
+        "cooling_mult": (1.0, 0.5, 0.65, 1.0),
         "current_A": 27.0,
         "coolant_C": 25.0,
     },
     {
         "scenario_id": "cell2_hot_cool3_blocked",
         "description": "Combined cell 2 overheating and top cooling degradation",
-        "heat_gen_mult": (1.0, 1.8, 1.0, 1.0),
+        "heat_gen_mult": (1.0, 2.0, 1.0, 1.0),
         "cooling_mult": (1.0, 1.0, 0.6, 1.0),
         "current_A": 27.0,
         "coolant_C": 25.0,
@@ -116,7 +124,7 @@ def generate(
     truth_rows: list[dict[str, object]] = []
 
     for index, scenario in enumerate(SCENARIOS):
-        scenario_seed = seed + index
+        scenario_seed = seed
         baseline = replace(
             DEFAULT_BASELINE,
             coolant_temperature=float(scenario["coolant_C"]),
