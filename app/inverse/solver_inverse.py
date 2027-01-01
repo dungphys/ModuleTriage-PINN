@@ -77,7 +77,7 @@ def fit_scenario(
     sigma_prior_log: float=0.2,
     multiplier_bounds: tuple[float, float] = (0.1, 10.0),
     max_nfev: int=1000,
-):
+)-> dict:
     if spacing_mm<=0:
         raise ValueError(f"spacing must be positive")
     n_cells = len(geometry.cells)
