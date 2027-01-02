@@ -104,7 +104,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--out",
         type=Path,
-        default=Path("artifacts/solver_inverse_eval.json"),
+        default=Path("data/solver_inverse_eval.json"),
         help="Output JSON report path",
     )
     return parser.parse_args()

@@ -45,7 +45,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--out",
         type=Path,
-        default=Path("artifacts/surrogate_field_validation.json"),
+        default=Path("data/surrogate_field_validation.json"),
         help="Output JSON report path",
     )
     return parser.parse_args()
