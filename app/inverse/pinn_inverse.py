@@ -1,6 +1,5 @@
 import numpy as np
 import math
-from numbers import Number
 import torch
 from app.inverse.surrogate import SurrogatePINN, T_SCALE
 
@@ -10,6 +9,7 @@ def invert_with_pinn(
     model: SurrogatePINN,
     sigma_data_C: float=0.2,
     sigma_prior_log: float=0.2,
+    multiplier_bounds: tuple[float, float] = (0.1, 10.0),
     seed: int=42,
 ) -> dict:
     # validate the record
@@ -51,9 +51,16 @@ def invert_with_pinn(
     
     # other checks
     if not math.isfinite(sigma_data_C) or sigma_data_C <=0:
-        raise ValueError("sigma data should be positive")
+        raise ValueError("sigma data should be positive and finite")
     if not math.isfinite(sigma_prior_log) or sigma_prior_log <=0:
-        raise ValueError("sigma prior log  should be positive")
+        raise ValueError("sigma prior log  should be positive and finite")
+    
+    lo, hi = multiplier_bounds
+    if not (math.isfinite(lo) and math.isfinite(hi)) or lo <= 0 or hi <= lo:
+        raise ValueError("multiplier_bounds must satisfy 0 < lo < hi")
+
+    log_lower = math.log(lo)
+    log_upper = math.log(hi)
     
     torch.manual_seed(seed)
     # put the model in evaluation mode and freeze surrogate weights
@@ -63,11 +70,17 @@ def invert_with_pinn(
     # put the model in the prediction mode
     device = next(model.parameters()).device
     # init log m and log c at healthy baseline 
-    log_m = torch.zeros(4, dtype=torch.float32, device=device, requires_grad=True)
-    log_c = torch.zeros(4, dtype=torch.float32, device=device, requires_grad=True)
+    initial_log = min(max(0.0, log_lower), log_upper)
+
+    log_m = torch.full(
+        (4,), initial_log, dtype=torch.float32, device=device, requires_grad=True   
+    )
+    log_c = torch.full(
+        (4,), initial_log, dtype=torch.float32, device=device, requires_grad=True
+    )
     # Adam optimizer with only log params
     optimizer = torch.optim.Adam([log_m, log_c], lr=1e-2)
-    n_sensors = len(record["sensor_points_mm"])
+    n_sensors = points_np.shape[0]
     points = torch.as_tensor(
         points_np, dtype=torch.float32, device=device
     )
@@ -88,64 +101,74 @@ def invert_with_pinn(
     best_log_c = None
     iterations_without_improvement = 0
     message = "Maximum number of iterations reached"
+    converged = False
     iterations_run = 0
-    for step in range(max_iter):
-        iterations_run = step
-        # clear gradient left from the last iter
-        optimizer.zero_grad(set_to_none=True)
+    with torch.enable_grad():
+        for step in range(1,max_iter+1):
+            iterations_run = step
+            # clear gradient left from the last iter
+            optimizer.zero_grad(set_to_none=True)
             
-        # repeat 
-        log_m_batch = log_m.unsqueeze(0).expand(n_sensors, -1)
-        log_c_batch = log_c.unsqueeze(0).expand(n_sensors, -1)
+            # repeat 
+            log_m_batch = log_m.unsqueeze(0).expand(n_sensors, -1)
+            log_c_batch = log_c.unsqueeze(0).expand(n_sensors, -1)
             
-        # model prediction
-        z_pred = model(
-            x_sensor,
-            y_sensor,
-            log_m_batch,
-            log_c_batch,
-            current_batch
-        )
-            
-        # real temp
-        temperature_pred = coolant_C + T_SCALE * z_pred
-            
-        # sensor data loss
-        data_loss = torch.mean(
-            ((temperature_pred-readings)/sigma_data_C)**2
-        )
-            
-        # weak prior
-        log_mult = torch.cat([log_m, log_c])
-        prior_loss = torch.mean(
-            (log_mult / sigma_prior_log)**2
-        )
-
-        loss = data_loss + prior_loss
-            
-        current_loss = float(loss.detach().cpu())
-            
-        # check if improved
-        if current_loss < best_loss - min_delta:
-            best_loss = current_loss
-            best_iter = step
-            best_log_m = log_m.detach().clone()
-            best_log_c = log_c.detach().clone()
-            iterations_without_improvement = 0
-        else:
-            iterations_without_improvement += 1
-            
-        loss.backward()
-            
-        # update the eight log mult
-        optimizer.step()
-            
-        if iterations_without_improvement >= patience:
-            message = (
-                f"Stopped after {step+1} interations. No improvement"
-                f"for {patience} interations."
+            # model prediction
+            z_pred = model(
+                x_sensor,
+                y_sensor,
+                log_m_batch,
+                log_c_batch,
+                current_batch
             )
-            break
+            
+            # real temp
+            temperature_pred = coolant_C + T_SCALE * z_pred
+            
+            # sensor data loss
+            data_loss = torch.mean(
+                ((temperature_pred-readings)/sigma_data_C)**2
+            )
+            
+            # weak prior
+            log_mult = torch.cat([log_m, log_c])
+            prior_loss = torch.mean(
+                (log_mult / sigma_prior_log)**2
+            )
+
+            loss = data_loss + prior_loss
+            
+            current_loss = float(loss.detach().cpu())
+            if not math.isfinite(current_loss):
+                message = f"Stopped at iteration {step}: non-finite loss"
+                break
+            # check if improved
+            if current_loss < best_loss - min_delta:
+                best_loss = current_loss
+                best_iter = step
+                best_log_m = log_m.detach().clone()
+                best_log_c = log_c.detach().clone()
+                iterations_without_improvement = 0
+            else:
+                iterations_without_improvement += 1
+            
+            loss.backward()
+            
+            # update the eight log mult
+            optimizer.step()
+            
+            with torch.no_grad():
+                log_m.clamp_(log_lower, log_upper)
+                log_c.clamp_(log_lower, log_upper)
+            
+            if iterations_without_improvement >= patience:
+                converged = True
+                message = (
+                    f"Stopped after {step} iterations. No improvement"
+                    f"for {patience} iterations."
+                )
+                break
+    
     if best_log_m is None:
         return {
             "scenario_id": record["scenario_id"],
@@ -188,10 +211,10 @@ def invert_with_pinn(
         
     return ({
             "scenario_id": record["scenario_id"],
-            "m": m,
-            "c": c,
+            "m": m.tolist(),
+            "c": c.tolist(),
             "sensor_rmse_C": sensor_rmse_C, 
-            "nfev": best_iter,
+            "nfev": iterations_run,
             "success": success, 
             "message": message,
     })
