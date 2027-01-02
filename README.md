@@ -296,7 +296,7 @@ Classification is separate from parameter estimation. Only fault-direction devia
 
 For the demo, the thresholds are:
 - cell threshold: 1.25
-- cooling threshold: 0.85
+- cooling threshold: 0.8
 
 ## 4. Parameter-conditioned PINN construction
 
@@ -346,13 +346,31 @@ with a smooth activator (as above).
 The training set is generated once with the finite-volume solver over a parameter domain that covers normal and faulty operations, for example:
 
 $$
-m_i \in [0.7, 3.0],~~  c_i \in [0.3, 2.0]
+m_i \in [0.6, 3.0],~~  c_i \in [0.3, 2.0]
 $$
 
 with broad sampling in log space and current covering the operating range.
 
 For each sampled parameter combination, the solver produces a temperature field.
-The field is sampled at random interior points, sensor locations, and boundary points to form the PINN training set. A separate set of parameter combinations is held out for validation.
+The generator in `scripts/generate_pinn_dataset.py` defaults to 1024 scenarios at 0.5 mm solver spacing. Ten percent of scenarios are anchored at the healthy point $m_i=c_j=1$ so accuracy near the baseline is retained. Each field contains the eight sensor locations, 128 uniformly sampled boundary points, and random interior points (1024 points per field in total) to form the PINN training set:
+
+```bash
+python3 -m scripts.generate_pinn_dataset \
+    --out data/pinn_dataset.npz \
+    --n-scenarios 1024 \
+    --points-per-field 1024 \
+    --spacing-mm 0.5 \
+    --healthy-fraction 0.1 \
+    --boundary-points 128
+```
+
+The training script holds out 15 percent of scenarios by scenario index for validation and supports warm-starting from an existing checkpoint:
+
+```bash
+python3 -m scripts.train_pinn_surrogate \
+    --dataset data/pinn_dataset.npz \
+    --out data/pinn_surrogate.pt
+```
 
 The solver is used only while building this dataset and during validation. The saved PINN is what runs during normal inverse inference.
 
@@ -389,3 +407,41 @@ where $N_p$ is the number of optimized multipliers (8).
 
 5. Use the recovered multipliers for fault classification.
 6. Optionally evaluate the PINN temperature field over a dense grid for the returned temperature map.
+
+### 4.6 Checkpoint loading and held-out field validation
+
+`load_surrogate_checkpoint(path)` in `app/inverse/surrogate.py` rebuilds the network from checkpoint metadata, verifies the model identity, activation, reference current, and temperature scale, loads the state dict strictly, and returns `(model, metadata)` with the model in evaluation mode.
+
+Held-out field validation is performed by `scripts/validate_surrogate.py`.
+It samples parameter combinations with an independent seed, solves their
+full finite-volume fields at 0.5 mm spacing,
+and evaluates the surrogate at every grid point, including boundaries and interior locations rather than the sampled training points:
+
+```bash
+python3 -m scripts.validate_surrogate \
+    --checkpoint data/pinn_surrogate.pt \
+    --n-scenarios 16 \
+    --spacing-mm 0.5 \
+    --seed 2027 \
+    --out data/surrogate_field_validation.json
+```
+
+The script prints per-scenario RMSE, MAE, and maximum absolute error and writes the complete report to the data directory.
+
+Validation on the original checkpoint (training `val_rmse_C = 0.2339 degC`) gave an overall dense held-out field RMSE of `0.2136 degC`, median per-scenario RMSE `0.1608 degC`, and worst-scenario RMSE `0.4477 degC`. This is a bit not so good for the primary inverse model, particularly near extrapolated parameter corners.
+The dataset generator is therefore expanded to 1024 scenarios with healthy anchors and sensor/boundary coverage, and the model is retrained from the previous checkpoint. The resulting checkpoint gives:
+
+| metric | before | after |
+|---|---:|---:|
+| dense held-out field RMSE | 0.2136 C | 0.1794 C |
+| dense held-out field MAE | 0.1547 C | 0.1316 C |
+| mean per-scenario RMSE | 0.1846 C | 0.1590 C |
+| median per-scenario RMSE | 0.1608 C | 0.1377 C |
+| worst per-scenario RMSE | 0.4477 C | 0.3793 C |
+
+On the eight demo parameter sets the updated surrogate reaches 0.070-0.100 C
+field RMSE (healthy: 0.0746 C). The overall 0.1794 C dense-field RMSE, median
+0.1377 C, and sub-0.1 C errors near the demo operating region are accepted for
+the primary model. The remaining worst cases are simultaneous extreme faults
+near the corners of the training domain (for example `heldout_014` at
+`0.3793 C`), which should be monitored rather than hidden by the average.
