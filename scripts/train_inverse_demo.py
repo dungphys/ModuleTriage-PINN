@@ -9,6 +9,7 @@ SEED = 42
 
 
 def run_scenarios():
+    torch.manual_seed(SEED)
     records = get_inputs()
     selected_record = None
     for r in records:
